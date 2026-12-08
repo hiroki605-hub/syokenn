@@ -663,16 +663,16 @@ async function testK(){const t=$('at');S.key=$('ak').value.trim();S.model=$('am'
  try{await callAI('次のJSONだけ返してください：{"ok":"OK"}');t.textContent='OK：接続できました'}catch(e){t.textContent=errMsg(e)}}
 async function speedTest(){const t=$('at');S.key=$('ak').value.trim();if(!S.key){t.textContent='先にAPIキーを入れてください';return}
  const ms=['gemini-3.1-flash-lite','gemini-3.5-flash','gemini-3.7-flash','gemini-3.8-flash'];const res=[];let best=null;
- /* 順番に測り、今の最速より遅いモデルは途中で打ち切って飛ばす（最初のモデルは最大5秒待つ）。最速が出たらすぐモデル名欄に入れる */
+ /* 順番に測り、今の最速より遅いモデルは途中で打ち切って飛ばす（最初のモデルは最大25秒待つ）。最速が出たらすぐモデル名欄に入れる */
  const show=(cur)=>{t.innerHTML=res.map(x=>esc(x)).join('<br>')+(cur?'<br>'+esc(cur)+' を測定中…':'')};
  for(const m of ms){show(m);const t0=Date.now();
-  try{const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),best?best.ms:5000);
+  try{const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),best?Math.max(best.ms*2,8000):25000);
    const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':S.key},body:JSON.stringify({contents:[{parts:[{text:'日本語で100字程度の短い文章を書いてください。'}]}]}),signal:ctl.signal});
    if(r.ok)await r.json();clearTimeout(to);const el=Date.now()-t0;
    if(!r.ok){res.push(m+'：使えません（エラー'+r.status+'）')}
    else if(!best||el<best.ms){best={m,ms:el};$('am').value=m;res.push(m+'：'+(el/1000).toFixed(1)+'秒 ← 今のところ最速（入力済み）')}
    else res.push(m+'：'+(el/1000).toFixed(1)+'秒')}
-  catch(e){res.push(m+'：遅いので飛ばしました')}}
+  catch(e){res.push(e&&e.name==='AbortError'?m+'：遅いので飛ばしました':m+'：通信できませんでした（'+(e&&e.message||'不明')+'）')}}
  if(!best){t.innerHTML=res.map(x=>esc(x)).join('<br>')+'<br>測定できたモデルがありません。キーや通信を確認してください。';return}
  t.innerHTML=res.map(x=>esc(x)).join('<br>')+'<br>最速は '+esc(best.m)+'（'+(best.ms/1000).toFixed(1)+'秒）です。モデル名の欄に入れました。「保存」を押すと反映されます。'}
 /* ③ */
