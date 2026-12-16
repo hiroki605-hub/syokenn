@@ -953,7 +953,7 @@ function scParse(t,key){
   if(h.some(x=>/^(1学期|2学期|3学期|学年末)_国語_知$/.test(x))){
    const T=[];Object.keys(TK).forEach(t=>{const m=[];let n=0;SU.forEach(s=>SF.forEach(f=>{const j=h.indexOf(`${t}_${s}_${f}`);if(j>=0)n++;m.push(j)}));if(n>=8)T.push([TK[t],m])});
    if(T.length)tm={hi:i,T,no:h.indexOf('番号'),cl:h.indexOf('学級')}}}
- const out=[],hdr=!!(ix||tm);
+ const out=[],hdr=!!(ix||tm);let seq=false;
  if(tm){
   rows.slice(tm.hi+1).forEach(r=>{const a=tm.no>=0&&isI(r[tm.no])?+r[tm.no]:null;if(a===null)return;
    const tv={};let any=false;tm.T.forEach(([k,m])=>{const v=m.map((j,q)=>j<0?'':val(r[j],q%4));tv[k]=v;if(v.some(x=>x))any=true});
@@ -962,16 +962,18 @@ function scParse(t,key){
   rows.slice(hi+1).forEach(r=>{const v=ix.m.map((j,k)=>val(r[j],k%4));if(v.every(x=>!x))return;
    out.push({v,a:ix.no>=0&&isI(r[ix.no])?+r[ix.no]:null,b:ix.sr>=0&&isI(r[ix.sr])?+r[ix.sr]:null,cl:ix.cl>=0?r[ix.cl]:''})});
  }else{
-  const test=(z,a)=>{if(a+36>z.length)return false;let n=0;for(let j=0;j<36;j++){const x=(z[a+j]||'').toUpperCase();if(!(j%4===3?/^[1-5]?$/:/^[ABC]?$/).test(x))return false;if(x)n++}return n>=18};
-  let st=-1;for(const r of rows){for(let a=0;a<r.length;a++)if(test(r,a)){st=a;break}if(st>=0)break}
-  if(st>=0)rows.forEach(r=>{if(!test(r,st))return;out.push({v:Array.from({length:36},(_,j)=>val(r[st+j],j%4)),a:null,b:(st>0&&isI(r[st-1]))?+r[st-1]:null,cl:''})});
+  const test=(z,a)=>{let n=0;for(let j=0;j<36;j++){const x=(z[a+j]||'').toUpperCase();if(!(j%4===3?/^[1-5]?$/:/^[ABC]?$/).test(x))return false;if(x)n++}return n>=18};
+  let st=-1,fi=-1;for(let ri=0;ri<rows.length;ri++){const r=rows[ri];for(let a=0;a<r.length;a++)if(test(r,a)){st=a;break}if(st>=0){fi=ri;break}}
+  if(st>=0){rows.forEach((r,ri)=>{if(ri<fi||!test(r,st))return;out.push({v:Array.from({length:36},(_,j)=>val(r[st+j],j%4)),a:null,b:(st>0&&isI(r[st-1]))?+r[st-1]:null,cl:'',ri:ri-fi+1})});
+   /* 番号の列がない形：貼り付けの上から順に 1番,2番,3番…（空の行も1人分として数える） */
+   if(out.length&&out.every(x=>x.b===null)){out.forEach(x=>{x.a=x.b=x.ri});seq=true}}
  }
  const na=out.filter(x=>x.a!==null).length;
  const mode=tm||key==='no'?'a':key==='seiri'?'b':(out.length&&na>=out.length/2?'a':'b');
  out.forEach(x=>{x.no=mode==='a'?x.a:x.b});
  const keep=out.filter(x=>x.no!==null);
  const terms=tm?tm.T.map(t=>t[0]).filter(k=>keep.some(x=>x.tv[k].some(Boolean))):[];
- return{out:keep,terms,skip:out.length-keep.length,hdr,used:mode==='a'?'番号':(hdr?'整理番号':'表の直前の数字'),cls:[...new Set(keep.map(x=>x.cl).filter(Boolean))]};
+ return{out:keep,terms,seq,skip:out.length-keep.length,hdr,used:seq?'上からの順番':mode==='a'?'番号':(hdr?'整理番号':'表の直前の数字'),cls:[...new Set(keep.map(x=>x.cl).filter(Boolean))]};
 }
 const scSel=q=>q.cls.length>1&&scCl?q.out.filter(x=>x.cl===scCl):q.out;
 function scPrev(){
@@ -984,7 +986,8 @@ function scPrev(){
  let h=`✔ ${o.length}人分を読み取りました（${q.used}：${k[0]}番〜${k[k.length-1]}番${q.hdr?'':'・見出しなし'}）。${q.terms.length?'<b>読み取った学期：'+q.terms.map(t=>GL[t]).join('・')+'</b>（自動で振り分けて保存します）。':''}1人目の例：${f.no}番　国語 知${fv[0]||'-'}思${fv[1]||'-'}主${fv[2]||'-'}評定${fv[3]||'-'}`;
  if(q.cls.length>1)h+=`<br><b style="color:var(--dg)">⚠ 「学級」が複数あります。このクラスの学級を選んでください：</b><select onchange="scCl=this.value;scPrev()"><option value="">選んでください</option>${q.cls.map(x=>`<option value="${esc(x)}" ${x===scCl?'selected':''}>${esc(x)}</option>`).join('')}</select>`;
  if(new Set(k).size<k.length)h+='<br><b style="color:var(--dg)">⚠ 同じ番号の人がいます。別クラスが混ざっていませんか？（学級の選択、または「番号の列」を確認）</b>';
- if(!q.terms.length&&q.used!=='番号')h+=`<br><span class="mu">※「${q.used}」を番号として使っています。「番号」列（現在の出席番号）が空のため、学年ごとのクラスの番号になっている可能性があります。1・2年は現在の番号とずれることがあるので、下の「番号の列」で確認してください</span>`;
+ if(q.seq)h+='<br><span class="mu">※番号の列がないので、<b>上から順に1番、2番、3番…</b>として読み取りました。今のクラスの出席番号と同じ順に並んでいるか確認してください（途中の空の行も1人分として数えます）</span>';
+ if(!q.terms.length&&q.used!=='番号'&&!q.seq)h+=`<br><span class="mu">※「${q.used}」を番号として使っています。「番号」列（現在の出席番号）が空のため、学年ごとのクラスの番号になっている可能性があります。1・2年は現在の番号とずれることがあるので、下の「番号の列」で確認してください</span>`;
  if(q.skip)h+=`<span class="mu">（番号が読めない${q.skip}行は読み飛ばしました）</span>`;
  m.innerHTML=h;
 }
@@ -1054,7 +1057,7 @@ function tSc(){
  <div class="c"><div class="r" style="margin:0"><b>クラス：</b>${clsSel()}<span class="mu">校務支援システムの「指導要録（学年ごと）」の成績表を貼り付けて、番号と項目を選んでダウンロードします。氏名は読み取らず、成績はこのパソコンのブラウザにだけ保存します（共有・クラウドには送りません）。</span></div></div>
  <div class="c"><h2>① 成績表を貼り付ける（学年ごと）</h2>
   <div class="stp"><span class="no">①</span><b>校務支援システムで、表をコピー</b>
-   <div class="mu">「成績 → 指導要録 → 学年ごと」で、<b>学年は今の学年（3年なら9年）のまま</b>、<b>表示学年を 7年次（＝1年）→ 8年次（＝2年）→ 9年次（＝3年）</b>と切り替えて、1回ずつコピーします。<br><b>3年は「成績 → 通知表 → 成績一覧」</b>の表（見出しが「1学期_国語_知」のような形）をコピーして貼ります。成績が入っている学期（1学期・2学期・3学期・学年末）が、自動で「3年1学期」「3年2学期」…に振り分けて保存されます。表を、見出し行（「国語 知」「国語 思」…）から最後の生徒までドラッグして Ctrl+C。横にスクロールして外国語までの全列が入るようにしてください。見出しも一緒にコピーすると確実です。</div></div>
+   <div class="mu">「成績 → 指導要録 → 学年ごと」で、<b>学年は今の学年（3年なら9年）のまま</b>、<b>表示学年を 7年次（＝1年）→ 8年次（＝2年）→ 9年次（＝3年）</b>と切り替えて、1回ずつコピーします。<br><b>3年は「成績 → 通知表 → 成績一覧」</b>の表（見出しが「1学期_国語_知」のような形）をコピーして貼ります。成績が入っている学期（1学期・2学期・3学期・学年末）が、自動で「3年1学期」「3年2学期」…に振り分けて保存されます。表を、見出し行（「国語 知」「国語 思」…）から最後の生徒までドラッグして Ctrl+C。横にスクロールして外国語までの全列が入るようにしてください。見出しも一緒にコピーすると確実です。<br><b>見出しも番号の列もなく、「知・思・主・評定」×9教科（36列）の数字・記号だけを貼った場合は、上から順に1番、2番…の生徒に入ります</b>（国語・社会・数学・理科・音楽・美術・保体・技家・外国語の順）。貼る前に、下の「何年生の成績ですか？」を選んでください。</div></div>
   <div class="stp"><span class="no">②</span><b>何年生の成績ですか？</b> <span class="mu">（3年の「通知表 → 成績一覧」を貼るときは、学期が自動で振り分けられるので選ばなくてOKです）</span>
    <div class="r"><select onchange="scGr=+this.value">${[[1,'1年（7年次）'],[2,'2年（8年次）'],[3,'3年（指導要録・学年末）']].map(a=>`<option value="${a[0]}" ${a[0]===scGr?'selected':''}>${a[1]}</option>`).join('')}</select>
    <label class="mu">番号の列：<select onchange="scKey=this.value;scPrev()">${[['auto','自動'],['no','「番号」（今の出席番号）'],['seiri','「整理番号」']].map(a=>`<option value="${a[0]}" ${a[0]===scKey?'selected':''}>${a[1]}</option>`).join('')}</select></label></div>
