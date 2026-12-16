@@ -934,10 +934,11 @@ function tAtt(){
 const SCS=['国語','社会','数学','理科','音楽','美術','保健体育','技術・家庭','外国語'],SCN=['国語','社会','数学','理科','音楽','美術','保体','技家','外国語'];
 const SCK='shoken_sc_v1',SCP={A:3,B:2,C:1};let SC={};try{SC=JSON.parse(localStorage.getItem(SCK)||'{}')}catch(e){}
 const scSv=()=>{try{localStorage.setItem(SCK,JSON.stringify(SC))}catch(e){alert('成績データを保存できませんでした（ブラウザの容量不足など）')}};
-const scD=c=>SC[c.id]||(SC[c.id]={1:{},2:{},3:{}});
+const SG=[1,2,31,32,3],GL={1:'1年',2:'2年',31:'3年1学期',32:'3年2学期',3:'3年（通年）'};
+const scD=c=>{const x=SC[c.id]||(SC[c.id]={});SG.forEach(g=>{if(!x[g])x[g]={}});return x};
 let scTx='',scKey='auto',scGr=1,scCl='',scMsg='';
-const SCPRE=[['3年の評定だけ',{1:'',2:'',3:'h'}],['1・2年の主体的（点）だけ',{1:'m',2:'m',3:''}],['3年の評定＋1・2年の主体的（点）',{1:'m',2:'m',3:'h'}],['1〜3年の評定',{1:'h',2:'h',3:'h'}],['1〜3年の評定＋主体的（点）',{1:'hm',2:'hm',3:'hm'}]];
-function scOpt(){return S.sco||(S.sco={nums:'',y:{1:'m',2:'m',3:'hm'},sj:'111111111',sum:1,abc:0})}
+const SCPRE=[['3年(1・2学期)の評定だけ',{1:'',2:'',31:'h',32:'h',3:''}],['1・2年の主体的（点）だけ',{1:'m',2:'m',31:'',32:'',3:''}],['3年の評定＋1・2年の主体的（点）',{1:'m',2:'m',31:'h',32:'h',3:''}],['全部の評定',{1:'h',2:'h',31:'h',32:'h',3:'h'}],['全部の評定＋主体的（点）',{1:'hm',2:'hm',31:'hm',32:'hm',3:'hm'}]];
+function scOpt(){const o=S.sco||(S.sco={nums:'',y:{1:'m',2:'m',31:'hm',32:'hm',3:''},sj:'111111111',sum:1,abc:0});if(o.y[31]===undefined){o.y[31]=o.y[32]=o.y[3]||'';o.y[3]=''}return o}
 function scParse(t,key){
  const rows=parseRows(t).map(r=>r.map(x=>String(x??'').normalize('NFKC').trim()));
  const nz=x=>x.replace(/[\s・]/g,''),SU=SCS.map(nz),SF=['知','思','主','評定'],isI=x=>/^\d+$/.test(x||'');
@@ -983,20 +984,20 @@ function scApply(){
  if(q.cls.length>1&&!scCl){alert('「学級」が複数あります。このクラスの学級を選んでください');return}
  const o=scSel(q),mp={};o.forEach(x=>{mp[x.no]=x.v});
  if(Object.keys(mp).length<o.length&&!confirm('同じ番号の人がいます（後の行で上書きされます）。このまま保存しますか？'))return;
- if(Object.keys(d[scGr]).length&&!confirm(`${scGr}年はすでに入力済みです。上書きしますか？`))return;
- d[scGr]=mp;scSv();scMsg=`✔ ${scGr}年に${Object.keys(mp).length}人分を保存しました`;scTx='';scCl='';
- scGr=[1,2,3].find(g=>!Object.keys(d[g]).length)||scGr;draw();
+ if(Object.keys(d[scGr]).length&&!confirm(`${GL[scGr]}はすでに入力済みです。上書きしますか？`))return;
+ d[scGr]=mp;scSv();scMsg=`✔ ${GL[scGr]}に${Object.keys(mp).length}人分を保存しました`;scTx='';scCl='';
+ scGr=SG.find(g=>!Object.keys(d[g]).length)||scGr;draw();
 }
-function scDel(g){if(!confirm(`${g}年の成績データを削除しますか？`))return;delete scD(cls())[g];scD(cls())[g]={};scSv();draw()}
+function scDel(g){if(!confirm(`${GL[g]}の成績データを削除しますか？`))return;delete scD(cls())[g];scD(cls())[g]={};scSv();draw()}
 function scNums(s){const r=new Set;String(s||'').normalize('NFKC').replace(/[‐‑–—ー〜～~]/g,'-').split(/[,\s、，]+/).forEach(p=>{const m=p.match(/^(\d+)(?:-(\d+))?$/);if(!m)return;const a=+m[1],b=m[2]?+m[2]:a;for(let i=Math.min(a,b);i<=Math.max(a,b)&&i<=999;i++)r.add(i)});return[...r].sort((a,b)=>a-b)}
 function scBuild(c){
  const d=scD(c),o=scOpt(),subj=SCS.map((_,i)=>i).filter(i=>o.sj[i]==='1');
  const T=[['h','評定',3],['m','主体的',2],['s','思考',1],['k','知識',0]];
  let nums=scNums(o.nums);const req=nums.length>0,all=new Set();
- [1,2,3].forEach(g=>Object.keys(d[g]).forEach(n=>all.add(+n)));
+ SG.forEach(g=>Object.keys(d[g]).forEach(n=>all.add(+n)));
  if(!req)nums=[...all].sort((a,b)=>a-b);
  const cols=[];
- [1,2,3].forEach(g=>T.forEach(([t,nm,pos])=>{if(!(o.y[g]||'').includes(t))return;
+ SG.forEach(g=>T.forEach(([t,nm,pos])=>{if(!(o.y[g]||'').includes(t))return;
   const lb=t==='h'?nm:nm+(o.abc?'(ABC)':'(点)');
   subj.forEach(i=>cols.push({g,t,pos,i,lb}));
   if(o.sum&&(t==='h'||!o.abc))cols.push({g,t,pos,i:-1,lb});
@@ -1007,9 +1008,9 @@ function scBuild(c){
   const v=subj.map(i=>get(x.g,x.t,x.pos,n,i));
   return v.length&&v.every(y=>y!=='')?String(v.reduce((a,b)=>a+(+b),0)):'';
  })));
- const head=['番号'].concat(cols.map(x=>`${x.g}年 ${x.lb} ${x.i<0?'合計':SCN[x.i]}`));
+ const head=['番号'].concat(cols.map(x=>`${GL[x.g]} ${x.lb} ${x.i<0?'合計':SCN[x.i]}`));
  const numCols=cols.map((x,k)=>(x.i<0||x.t==='h'||!o.abc)?k+1:-1).filter(k=>k>0);
- const noData=req?nums.filter(n=>![1,2,3].some(g=>d[g][n])):[];
+ const noData=req?nums.filter(n=>!SG.some(g=>d[g][n])):[];
  return{head,rows,title:`${c.name} 成績（進路用）`,nm:1,nums:numCols,w:[7].concat(cols.map(()=>9)),hh:64,noData,ncol:cols.length};
 }
 function scOut(){
@@ -1037,15 +1038,15 @@ function tSc(){
  <div class="c"><div class="r" style="margin:0"><b>クラス：</b>${clsSel()}<span class="mu">校務支援システムの「指導要録（学年ごと）」の成績表を貼り付けて、番号と項目を選んでダウンロードします。氏名は読み取らず、成績はこのパソコンのブラウザにだけ保存します（共有・クラウドには送りません）。</span></div></div>
  <div class="c"><h2>① 成績表を貼り付ける（学年ごと）</h2>
   <div class="stp"><span class="no">①</span><b>校務支援システムで、表をコピー</b>
-   <div class="mu">「成績 → 指導要録 → 学年ごと」で、<b>学年は今の学年（3年なら9年）のまま</b>、<b>表示学年を 7年次（＝1年）→ 8年次（＝2年）→ 9年次（＝3年）</b>と切り替えて、1回ずつコピーします。表を、見出し行（「国語 知」「国語 思」…）から最後の生徒までドラッグして Ctrl+C。横にスクロールして外国語までの全列が入るようにしてください。見出しも一緒にコピーすると確実です。</div></div>
+   <div class="mu">「成績 → 指導要録 → 学年ごと」で、<b>学年は今の学年（3年なら9年）のまま</b>、<b>表示学年を 7年次（＝1年）→ 8年次（＝2年）→ 9年次（＝3年）</b>と切り替えて、1回ずつコピーします。3年は、1学期の時点の表と2学期の時点の表を、それぞれ「3年1学期」「3年2学期」として別々に保存してください（学期末に成績を入れたあとにコピーします）。「3年（通年）」は3学期末・卒業時用です。表を、見出し行（「国語 知」「国語 思」…）から最後の生徒までドラッグして Ctrl+C。横にスクロールして外国語までの全列が入るようにしてください。見出しも一緒にコピーすると確実です。</div></div>
   <div class="stp"><span class="no">②</span><b>何年生の成績ですか？</b>
-   <div class="r"><select onchange="scGr=+this.value">${[[1,'1年（7年次）'],[2,'2年（8年次）'],[3,'3年（9年次）']].map(a=>`<option value="${a[0]}" ${a[0]===scGr?'selected':''}>${a[1]}</option>`).join('')}</select>
+   <div class="r"><select onchange="scGr=+this.value">${[[1,'1年（7年次）'],[2,'2年（8年次）'],[31,'3年1学期（9年次）'],[32,'3年2学期（9年次）'],[3,'3年（通年・学年末）']].map(a=>`<option value="${a[0]}" ${a[0]===scGr?'selected':''}>${a[1]}</option>`).join('')}</select>
    <label class="mu">番号の列：<select onchange="scKey=this.value;scPrev()">${[['auto','自動'],['no','「番号」（今の出席番号）'],['seiri','「整理番号」']].map(a=>`<option value="${a[0]}" ${a[0]===scKey?'selected':''}>${a[1]}</option>`).join('')}</select></label></div>
    <div class="mu">※1・2年のときはクラスが違うので、<b>今の出席番号の列（「番号」）</b>で3年の生徒とそろえます。「番号」が空のときは「整理番号」を使うため、番号がずれていないか確認してください。</div></div>
   <div class="stp"><span class="no">③</span><b>ここに貼り付け（Ctrl+V）</b>
    <textarea style="min-height:90px" placeholder="ここに貼り付け" oninput="scTx=this.value;scPrev()">${esc(scTx)}</textarea><div class="mu" id="scm"></div></div>
   <div class="stp"><span class="no">④</span><b>保存</b><div class="r"><button class="p" onclick="scApply()">保存</button><span class="mu">${esc(scMsg)}</span></div></div>
-  <div style="margin-top:6px">${[1,2,3].map(g=>have(g)?`<span class="tag ok" style="display:inline-block;margin:2px"><b>${g}年</b> ${have(g)}人分 <a href="#" onclick="scDel(${g});return false" style="text-decoration:none">×</a></span>`:`<span class="tag no" style="display:inline-block;margin:2px">${g}年 未</span>`).join('')}</div></div>
+  <div style="margin-top:6px">${SG.map(g=>have(g)?`<span class="tag ok" style="display:inline-block;margin:2px"><b>${GL[g]}</b> ${have(g)}人分 <a href="#" onclick="scDel(${g});return false" style="text-decoration:none">×</a></span>`:`<span class="tag no" style="display:inline-block;margin:2px">${GL[g]} 未</span>`).join('')}</div></div>
  <div class="c"><h2>② 出す人と項目を選ぶ</h2>
   <div class="stp"><span class="no">①</span><b>出席番号（空欄＝全員）</b>
    <div class="r"><input style="flex:1 1 240px" placeholder="例：1,3,5-8,12" value="${esc(o.nums)}" oninput="scSetN(this.value)"></div>
@@ -1053,7 +1054,7 @@ function tSc(){
   <div class="stp"><span class="no">②</span><b>項目（学年ごとにチェック）</b>
    <div class="r"><span class="mu">まとめて選ぶ：</span>${SCPRE.map((p,i)=>`<button onclick="scPre(${i})">${p[0]}</button>`).join('')}</div>
    <div style="overflow-x:auto"><table style="width:auto"><tr><th></th><th>評定<br><span class="mu">（5段階）</span></th><th>主体的<br><span class="mu">（A3・B2・C1点）</span></th><th>思考<br><span class="mu">（点）</span></th><th>知識<br><span class="mu">（点）</span></th></tr>
-   ${[1,2,3].map(g=>`<tr><td><b>${g}年</b> ${have(g)?'':'<span class="tag no">未</span>'}</td>${['h','m','s','k'].map(t=>`<td style="text-align:center"><input type="checkbox" ${(o.y[g]||'').includes(t)?'checked':''} onchange="scTogY(${g},'${t}',this.checked)"></td>`).join('')}</tr>`).join('')}</table></div></div>
+   ${SG.map(g=>`<tr><td><b>${GL[g]}</b> ${have(g)?'':'<span class="tag no">未</span>'}</td>${['h','m','s','k'].map(t=>`<td style="text-align:center"><input type="checkbox" ${(o.y[g]||'').includes(t)?'checked':''} onchange="scTogY(${g},'${t}',this.checked)"></td>`).join('')}</tr>`).join('')}</table></div></div>
   <div class="stp"><span class="no">③</span><b>教科</b>
    <div class="r" style="gap:2px">${SCS.map((s,i)=>ck(o.sj[i]==='1',`scTogS(${i},this.checked)`,s)).join('')}<button onclick="scAllS(1)">全部</button><button onclick="scAllS(0)">なし</button></div></div>
   <div class="stp"><span class="no">④</span><b>オプション</b>
