@@ -1005,7 +1005,7 @@ function scApply(){
  if(Object.keys(mp).length<o.length&&!confirm('同じ番号の人がいます（後の行で上書きされます）。このまま保存しますか？'))return;
  if(Object.keys(d[scGr]).length&&!confirm(`${GL[scGr]}はすでに入力済みです。上書きしますか？`))return;
  d[scGr]=mp;scSv();scMsg=`✔ ${GL[scGr]}に${Object.keys(mp).length}人分を保存しました`;scTx='';scCl='';
- scGr=SG.find(g=>!Object.keys(d[g]).length)||scGr;draw();
+ scGr=[1,2,31,32,3].find(g=>!Object.keys(d[g]).length)||scGr;draw();
 }
 function scDel(g){if(!confirm(`${GL[g]}の成績データを削除しますか？`))return;delete scD(cls())[g];scD(cls())[g]={};scSv();draw()}
 function scNums(s){const r=new Set;String(s||'').normalize('NFKC').replace(/[‐‑–—ー〜～~]/g,'-').split(/[,\s、，]+/).forEach(p=>{const m=p.match(/^(\d+)(?:-(\d+))?$/);if(!m)return;const a=+m[1],b=m[2]?+m[2]:a;for(let i=Math.min(a,b);i<=Math.max(a,b)&&i<=999;i++)r.add(i)});return[...r].sort((a,b)=>a-b)}
@@ -1030,7 +1030,11 @@ function scBuild(c){
  const head=['番号'].concat(cols.map(x=>`${GL[x.g]} ${x.lb} ${x.i<0?'合計':SCN[x.i]}`));
  const numCols=cols.map((x,k)=>(x.i<0||x.t==='h'||!o.abc)?k+1:-1).filter(k=>k>0);
  const noData=req?nums.filter(n=>!SG.some(g=>d[g][n])):[];
- return{head,rows,title:`${c.name} 成績（進路用）`,nm:1,nums:numCols,w:[7].concat(cols.map(()=>9)),hh:64,noData,ncol:cols.length};
+ const E={head,rows,title:`${c.name} 成績（進路用）`,nm:1,nums:numCols,w:[7].concat(cols.map(()=>9)),hh:64,noData,ncol:cols.length},ns=new Set(numCols);
+ /* Excel用：1年／2年／3年（1学期・2学期・3学期・学年末）をシート（下のタブ）に分ける */
+ E.sheets=[['1年',[1]],['2年',[2]],['3年',[31,32,33,3]]].map(([n0,gs])=>{const ix=cols.map((x,k)=>gs.includes(x.g)?k:-1).filter(k=>k>=0);if(!ix.length)return null;
+  return{name:n0,title:E.title,head:['番号'].concat(ix.map(k=>head[k+1])),rows:rows.map(r=>[r[0]].concat(ix.map(k=>r[k+1]))),nm:1,nums:ix.map((k,j)=>ns.has(k+1)?j+1:-1).filter(j=>j>0),w:[7].concat(ix.map(()=>9)),hh:64}}).filter(Boolean);
+ return E;
 }
 function scOut(){
  const e=scBuild(cls());window._exAB=null;window._ex=e;
@@ -1059,7 +1063,7 @@ function tSc(){
   <div class="stp"><span class="no">①</span><b>校務支援システムで、表をコピー</b>
    <div class="mu">「成績 → 指導要録 → 学年ごと」で、<b>学年は今の学年（3年なら9年）のまま</b>、<b>表示学年を 7年次（＝1年）→ 8年次（＝2年）→ 9年次（＝3年）</b>と切り替えて、1回ずつコピーします。<br><b>3年は「成績 → 通知表 → 成績一覧」</b>の表（見出しが「1学期_国語_知」のような形）をコピーして貼ります。成績が入っている学期（1学期・2学期・3学期・学年末）が、自動で「3年1学期」「3年2学期」…に振り分けて保存されます。表を、見出し行（「国語 知」「国語 思」…）から最後の生徒までドラッグして Ctrl+C。横にスクロールして外国語までの全列が入るようにしてください。見出しも一緒にコピーすると確実です。<br><b>見出しも番号の列もなく、「知・思・主・評定」×9教科（36列）の数字・記号だけを貼った場合は、上から順に1番、2番…の生徒に入ります</b>（国語・社会・数学・理科・音楽・美術・保体・技家・外国語の順）。貼る前に、下の「何年生の成績ですか？」を選んでください。</div></div>
   <div class="stp"><span class="no">②</span><b>何年生の成績ですか？</b> <span class="mu">（3年の「通知表 → 成績一覧」を貼るときは、学期が自動で振り分けられるので選ばなくてOKです）</span>
-   <div class="r"><select onchange="scGr=+this.value">${[[1,'1年（7年次）'],[2,'2年（8年次）'],[3,'3年（指導要録・学年末）']].map(a=>`<option value="${a[0]}" ${a[0]===scGr?'selected':''}>${a[1]}</option>`).join('')}</select>
+   <div class="r"><select onchange="scGr=+this.value">${[[1,'1年（7年次）'],[2,'2年（8年次）'],[31,'3年1学期'],[32,'3年2学期'],[3,'3年（指導要録・学年末）']].map(a=>`<option value="${a[0]}" ${a[0]===scGr?'selected':''}>${a[1]}</option>`).join('')}</select>
    <label class="mu">番号の列：<select onchange="scKey=this.value;scPrev()">${[['auto','自動'],['no','「番号」（今の出席番号）'],['seiri','「整理番号」']].map(a=>`<option value="${a[0]}" ${a[0]===scKey?'selected':''}>${a[1]}</option>`).join('')}</select></label></div>
    <div class="mu">※1・2年のときはクラスが違うので、<b>今の出席番号の列（「番号」）</b>で3年の生徒とそろえます。「番号」が空のときは「整理番号」を使うため、番号がずれていないか確認してください。</div></div>
   <div class="stp"><span class="no">③</span><b>ここに貼り付け（Ctrl+V）</b>
@@ -1099,29 +1103,30 @@ function zipStore(files){
  const end=new Uint8Array([0x50,0x4b,5,6,...u16(0),...u16(0),...u16(files.length),...u16(files.length),...u32(cl),...u32(off),...u16(0)]);
  return new Blob([...parts,...cen,end],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
-function xlsxBlob(e,sheetName){
+function xlsxBlob(SH){
  const X=v=>String(v??'').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
- const nm=e.nm??(S.mode==='name'?2:1),W=e.w||e.head.map((h,i)=>i<nm?(i===0?7:14):60),L=i=>i<26?String.fromCharCode(65+i):String.fromCharCode(64+(i/26|0))+String.fromCharCode(65+i%26);
+ const M='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"',H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+ const mkSheet=e=>{const nm=e.nm??(S.mode==='name'?2:1),W=e.w||e.head.map((h,i)=>i<nm?(i===0?7:14):60),L=i=>i<26?String.fromCharCode(65+i):String.fromCharCode(64+(i/26|0))+String.fromCharCode(65+i%26);
  const tc=(r,c,v,st)=>`<c r="${L(c)}${r}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${X(v)}</t></is></c>`;
  let rows=`<row r="1" ht="${e.hh||30}" customHeight="1">${e.head.map((h,c)=>tc(1,c,h,1)).join('')}</row>`;
  e.rows.forEach((row,i)=>{const r=i+2;let n=1;
   row.forEach((v,c)=>{if(c>=nm){const cpl=Math.floor(W[c]/2.15);let k=0;String(v||'').split('\n').forEach(l=>k+=Math.max(1,Math.ceil(l.length/cpl)));n=Math.max(n,k)}});
   rows+=`<row r="${r}" ht="${Math.min(409,n*19+8)}" customHeight="1">${row.map((v,c)=>(((c===0&&!e.cls)||e.nums?.includes(c))&&v!=='')?`<c r="${L(c)}${r}" s="3"><v>${+v||0}</v></c>`:tc(r,c,v,c<nm?3:2)).join('')}</row>`});
  const M='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"',H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
- const sheet=`${H}<worksheet ${M}><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${W.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rows}</sheetData><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+ const sheet=`${H}<worksheet ${M}><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${W.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rows}</sheetData><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;return sheet};
  const B='<border><left style="thin"><color rgb="FF999999"/></left><right style="thin"><color rgb="FF999999"/></right><top style="thin"><color rgb="FF999999"/></top><bottom style="thin"><color rgb="FF999999"/></bottom><diagonal/></border>';
  const styles=`${H}<styleSheet ${M}><fonts count="2"><font><sz val="11"/><name val="游ゴシック"/></font><font><b/><sz val="11"/><name val="游ゴシック"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCE6F1"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>${B}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
  const R='http://schemas.openxmlformats.org/officeDocument/2006/relationships',P='http://schemas.openxmlformats.org/package/2006/relationships';
  return zipStore([
-  ['[Content_Types].xml',`${H}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
+  ['[Content_Types].xml',`${H}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${SH.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
   ['_rels/.rels',`${H}<Relationships xmlns="${P}"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
-  ['xl/workbook.xml',`${H}<workbook ${M} xmlns:r="${R}"><sheets><sheet name="${X(sheetName)}" sheetId="1" r:id="rId1"/></sheets></workbook>`],
-  ['xl/_rels/workbook.xml.rels',`${H}<Relationships xmlns="${P}"><Relationship Id="rId1" Type="${R}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
-  ['xl/styles.xml',styles],['xl/worksheets/sheet1.xml',sheet]]);
+  ['xl/workbook.xml',`${H}<workbook ${M} xmlns:r="${R}"><sheets>${SH.map((a,i)=>`<sheet name="${X(String(a[0]).replace(/[\[\]:*?\/\\]/g,'').slice(0,31)||'Sheet'+(i+1))}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`],
+  ['xl/_rels/workbook.xml.rels',`${H}<Relationships xmlns="${P}">${SH.map((_,i)=>`<Relationship Id="rId${i+1}" Type="${R}/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${SH.length+1}" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
+  ['xl/styles.xml',styles],...SH.map((a,i)=>['xl/worksheets/sheet'+(i+1)+'.xml',mkSheet(a[1])])]);
 }
 function doXlsx(){
  const e=getEx(),sn=e.title.replace(/[\[\]:*?\/\\]/g,'').slice(0,31)||'Sheet1';
- const a=document.createElement('a');a.href=URL.createObjectURL(xlsxBlob(e,sn));
+ const a=document.createElement('a');a.href=URL.createObjectURL(xlsxBlob(e.sheets&&e.sheets.length?e.sheets.map(x=>[x.name,x]):[[sn,e]]));
  a.download=e.title.replace(/\s+/g,'_')+'.xlsx';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 function doCsv(){
